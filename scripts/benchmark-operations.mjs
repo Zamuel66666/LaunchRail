@@ -244,8 +244,12 @@ if (mode === "build-cache") {
     await import("../packages/source/dist/index.js");
   const buildRoot = await mkdtemp(join(tmpdir(), "launchrail-bench-build-"));
   const sourceRoot = await mkdtemp(join(tmpdir(), "launchrail-bench-source-"));
-  const repositoryOwner = process.env.LAUNCHRAIL_BENCHMARK_REPOSITORY_OWNER ?? "Zamuel66666";
-  const repositoryName = process.env.LAUNCHRAIL_BENCHMARK_REPOSITORY_NAME ?? "LaunchRail";
+  const repositoryOwner = (
+    process.env.LAUNCHRAIL_BENCHMARK_REPOSITORY_OWNER ?? "zamuel66666"
+  ).toLowerCase();
+  const repositoryName = (
+    process.env.LAUNCHRAIL_BENCHMARK_REPOSITORY_NAME ?? "launchrail"
+  ).toLowerCase();
   const sourceRevision = process.env.LAUNCHRAIL_BENCHMARK_SOURCE_REVISION ?? "";
   if (!/^[0-9a-f]{40}$/u.test(sourceRevision)) {
     throw new Error("LAUNCHRAIL_BENCHMARK_SOURCE_REVISION must be a 40-char commit SHA");

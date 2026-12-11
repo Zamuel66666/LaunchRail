@@ -721,7 +721,7 @@ function ProjectCard({
                   </button>
                 ) : null}
                 {canControlDeployments && deployment.state === "active" ? (
-                  <>
+                  <div className="deployment-control-actions">
                     <button
                       className="button-secondary"
                       disabled={controllingDeploymentId !== null}
@@ -738,7 +738,7 @@ function ProjectCard({
                     >
                       Stop
                     </button>
-                  </>
+                  </div>
                 ) : null}
               </li>
             ))}

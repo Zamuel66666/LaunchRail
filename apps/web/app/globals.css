@@ -39,10 +39,14 @@ a {
   background: #d9f8ff;
   color: #07131e;
   font-weight: 760;
+  opacity: 0;
+  pointer-events: none;
   text-decoration: none;
 }
 
 .skip-link:focus {
+  opacity: 1;
+  pointer-events: auto;
   transform: translateY(0);
 }
 
@@ -857,6 +861,14 @@ button:disabled {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.7rem;
+}
+
+.deployment-control-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.45rem;
 }
 
 .archive-confirmation {

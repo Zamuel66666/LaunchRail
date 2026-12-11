@@ -4,6 +4,8 @@ All notable user-facing changes will be documented here. LaunchRail follows [Kee
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
 ### Verification fixes
 
 - Enforced canonical PostgreSQL row lock ordering (`projects` before `deployments` and `active_releases`) across release transitions, promotion, and rollback to eliminate `stop` vs `promote`/`rollback` deadlocks under concurrent operator requests.
@@ -207,6 +209,6 @@ All notable user-facing changes will be documented here. LaunchRail follows [Kee
 - Encrypted project variables are bound to the workspace envelope without automated key re-encryption during rotation, and the Phase 4 migration rejects legacy unauthenticated environment-variable rows unless re-entered.
 - The operator web console polls timeline state on an interval rather than streaming SSE events, and runtime logs inspect the bounded tail of a retained or running container on demand.
 - Process health (`/health`) reports liveness rather than queue/dependency readiness (`/ready`), and source checkout limits use bounded filesystem scans rather than kernel disk quotas.
-- No release version tag has been cut yet.
 
-[Unreleased]: https://github.com/Zamuel66666/LaunchRail/commits/main
+[Unreleased]: https://github.com/Zamuel66666/LaunchRail/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Zamuel66666/LaunchRail/releases/tag/v0.1.0

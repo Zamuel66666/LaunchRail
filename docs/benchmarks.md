@@ -2,9 +2,25 @@
 
 ## Current status
 
-Initial exact-revision API liveness and warm-cache deployment baselines are retained below. They establish measured local behavior, not production capacity or a stable service-level objective. Repeated stage-isolated queue, build/recovery, webhook, and resource scenarios remain planned.
+Baseline API liveness, warm-cache deployment lifecycle, operational log/webhook concurrency, and BuildKit layer-cache benchmarks are retained below across revisions `d013bb4`, `c43d5d8`, and `313ab33`. They establish measured single-host local behavior under controlled conditions, not production capacity or a stable SLA.
 
-This document prevents unsupported claims by defining how results must be collected and reported.
+## Release-candidate benchmarks — `313ab33`
+
+All `313ab33` reports record clean published revision `313ab33a0bfb1fbff8bd019c83354f219814519e`, whose [four CI jobs passed](https://github.com/Zamuel66666/LaunchRail/actions/runs/48784012674). The host/profile record ([`host-313ab33.json`](benchmarks/host-313ab33.json), SHA-256 `fd68502c98528802b55fc5cdf3b372f843bd3d932a2903e9a489c9b15010f516`) documents Node `v22.23.5`, pnpm `11.9.0`, Docker `29.9.3`, Buildx `v0.36.1`, BuildKit `v0.34.0`, PostgreSQL `18.6`, Redis `8.10.2`, and Traefik `3.7.14` on the 8-core i5-10300H / 16 GiB Linux development host.
+
+- **API `/health` baseline** (`50` warm-up, `1,000` measured requests, `10` concurrent clients, `0` invalid/failed responses):
+
+| Raw run                                   | Median latency | p95 latency | Requests/second |
+| ----------------------------------------- | -------------- | ----------- | --------------- |
+| [Run 1](benchmarks/api-313ab33-run1.json) | 7.184 ms       | 11.751 ms   | 1,336.73        |
+| [Run 2](benchmarks/api-313ab33-run2.json) | 5.792 ms       | 10.315 ms   | 1,565.15        |
+| [Run 3](benchmarks/api-313ab33-run3.json) | 6.726 ms       | 11.567 ms   | 1,417.82        |
+
+- **Warm-cache deployment lifecycle**: One [unmeasured warm-up](benchmarks/deployment-warmup-313ab33.json) (`4,175.4 ms`) followed by [five sequential measured deployments](benchmarks/deployment-313ab33.json) (SHA-256 `928be07cd5965d6ddad91df7db5dbd25ae4b3d5d6697d09d434e3cb6a826762d`): `5/5` active, client elapsed `4,088.6 ms` to `6,173.8 ms`, stage medians `34 ms` queue wait, `2,888 ms` source preparation, `1,524 ms` image build, `618 ms` runtime start, and `39 ms` health/promotion.
+- **Operational log queries and webhook deduplication** ([`operations-313ab33.json`](benchmarks/operations-313ab33.json), SHA-256 `45207120cd2ec0d3201145c3fdad630902c23381c6d44ad95c59c4ec07bbbb91`, `8` concurrent clients):
+  - Build-log query bursts (`10` warm-up + `100` measured requests): `103.56 req/s`, median `74.966 ms`, p95 `125.439 ms`, `0` failures.
+  - Signed duplicate-webhook delivery burst (`100` deliveries with one shared delivery ID): `1` HTTP `202` accepted + `99` HTTP `200` deduplicated, `123.71 deliveries/s`, median `49.021 ms`, p95 `70.537 ms`, `0` failures.
+- **BuildKit layer cache comparison** ([`build-cache-313ab33.json`](benchmarks/build-cache-313ab33.json), SHA-256 `c20a7c023cb9dee058552c4769c0247570d7b611a797ce44488030788fde4b40`, `examples/apps/healthy/Dockerfile`, `2,500,132` bytes): pass 1 completed in `1,495.9 ms` (`1` hit / `7` misses), pass 2 completed in `675.3 ms` (`1` hit / `7` misses).
 
 ## Published local baseline — `d013bb4`
 

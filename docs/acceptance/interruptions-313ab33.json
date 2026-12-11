@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "scenario": "physical-single-host-interruption-acceptance",
+  "environment": {
+    "launchRailCommit": "313ab33a0bfb1fbff8bd019c83354f219814519e",
+    "workingTreeClean": true,
+    "operatingSystem": "Linux 6.18.63-3-MANJARO",
+    "architecture": "x64",
+    "processorModel": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+    "processorCount": 8,
+    "totalMemoryBytes": 16520601600
+  },
+  "sourceRevision": "313ab33a0bfb1fbff8bd019c83354f219814519e",
+  "database": "launchrail_release_final",
+  "organizationId": "b0cae2e5-c048-45c4-ba2e-3ed2f7e25264",
+  "projectId": "bd2d53e7-29f9-40ce-9ad7-45d21e58f18a",
+  "profile": {
+    "workerLeaseMs": 60000,
+    "workerHeartbeatMs": 10000,
+    "workerReconciliationMs": 15000
+  },
+  "checks": [
+    {
+      "check": "api-readiness-true",
+      "durationMs": 1288.2
+    },
+    {
+      "check": "deployment-queued",
+      "durationMs": 11.6
+    },
+    {
+      "check": "api-readiness-true",
+      "durationMs": 1362.3
+    },
+    {
+      "check": "deployment-queued",
+      "durationMs": 37.5
+    },
+    {
+      "check": "worker-readiness-true",
+      "durationMs": 2312.4
+    },
+    {
+      "check": "deployment-active",
+      "durationMs": 5590.3
+    },
+    {
+      "check": "preview-200",
+      "durationMs": 2028.9
+    },
+    {
+      "check": "unique-activation-event",
+      "deploymentId": "22a01326-718e-4c43-a5b5-c062f39c4e2b"
+    },
+    {
+      "check": "api-abrupt-exit-preserved-accepted-intent",
+      "deploymentId": "22a01326-718e-4c43-a5b5-c062f39c4e2b"
+    },
+    {
+      "check": "build-step-observed-before-worker-kill",
+      "durationMs": 2233.5
+    },
+    {
+      "check": "uncached-build-step-still-running-at-worker-fault",
+      "deploymentId": "302a94d1-d003-4ff1-a995-ec8840c33cae"
+    },
+    {
+      "check": "worker-readiness-true",
+      "durationMs": 1700.2
+    },
+    {
+      "check": "deployment-active",
+      "durationMs": 61510.4
+    },
+    {
+      "check": "preview-200",
+      "durationMs": 806.8
+    },
+    {
+      "check": "unique-activation-event",
+      "deploymentId": "302a94d1-d003-4ff1-a995-ec8840c33cae"
+    },
+    {
+      "check": "worker-abrupt-exit-during-observed-build-recovered",
+      "deploymentId": "302a94d1-d003-4ff1-a995-ec8840c33cae"
+    },
+    {
+      "check": "worker-readiness-false",
+      "durationMs": 4.3
+    },
+    {
+      "check": "deployment-queued",
+      "durationMs": 8.4
+    },
+    {
+      "check": "preview-200",
+      "durationMs": 1.6
+    },
+    {
+      "check": "worker-readiness-true",
+      "durationMs": 204.5
+    },
+    {
+      "check": "deployment-active",
+      "durationMs": 15370.5
+    },
+    {
+      "check": "preview-200",
+      "durationMs": 708.6
+    },
+    {
+      "check": "unique-activation-event",
+      "deploymentId": "cbb3e5da-8d1b-44a0-87bf-d9e26faaaa7d"
+    },
+    {
+      "check": "redis-outage-preserved-accepted-intent-and-prior-preview",
+      "deploymentId": "cbb3e5da-8d1b-44a0-87bf-d9e26faaaa7d"
+    },
+    {
+      "check": "api-readiness-false",
+      "durationMs": 3.3
+    },
+    {
+      "check": "worker-readiness-false",
+      "durationMs": 146.7
+    },
+    {
+      "check": "preview-200",
+      "durationMs": 1.7
+    },
+    {
+      "check": "api-readiness-true",
+      "durationMs": 124.1
+    },
+    {
+      "check": "worker-readiness-true",
+      "durationMs": 11.6
+    },
+    {
+      "check": "deployment-active",
+      "durationMs": 2925.4
+    },
+    {
+      "check": "preview-200",
+      "durationMs": 2015.4
+    },
+    {
+      "check": "unique-activation-event",
+      "deploymentId": "eb8c3a26-de89-4620-96d5-e675cadd9891"
+    },
+    {
+      "check": "postgres-outage-fenced-readiness-and-recovered-new-work",
+      "deploymentId": "eb8c3a26-de89-4620-96d5-e675cadd9891"
+    },
+    {
+      "check": "preview-0",
+      "durationMs": 1.7
+    },
+    {
+      "check": "deployment-active",
+      "durationMs": 8.5
+    },
+    {
+      "check": "preview-200",
+      "durationMs": 203.9
+    },
+    {
+      "check": "deployment-active",
+      "durationMs": 7.4
+    },
+    {
+      "check": "proxy-outage-preserved-active-authority-and-restored-exact-route",
+      "deploymentId": "eb8c3a26-de89-4620-96d5-e675cadd9891"
+    },
+    {
+      "check": "project-runtime-inventory-converged",
+      "durationMs": 20220.7
+    }
+  ],
+  "limitations": [
+    "One documented boundary per component, not every possible crash point or simultaneous outage",
+    "Worker fault is injected after an observed uncached sleep build step; physical Docker-daemon loss is not injected",
+    "Local Compose service stops preserve volumes; cleanup removes only scenario runtimes through durable control/reconciliation",
+    "Unrelated services and original acceptance database are not deleted or reinitialized"
+  ]
+}

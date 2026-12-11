@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "scenario": "api-health-latency",
+  "startedAt": "2026-12-11T12:46:39.111Z",
+  "target": "http://127.0.0.1:4100/health",
+  "node": "v22.23.5",
+  "platform": "linux",
+  "architecture": "x64",
+  "environment": {
+    "launchRailCommit": "313ab33a0bfb1fbff8bd019c83354f219814519e",
+    "workingTreeClean": true,
+    "operatingSystem": "Linux 6.18.63-3-MANJARO",
+    "architecture": "x64",
+    "processorModel": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+    "processorCount": 8,
+    "totalMemoryBytes": 16520601600
+  },
+  "warmupRequests": 50,
+  "measuredRequests": 1000,
+  "concurrency": 10,
+  "elapsedSeconds": 0.639,
+  "requestsPerSecond": 1565.15,
+  "latencyMs": {
+    "min": 1.347,
+    "median": 5.792,
+    "p95": 10.315,
+    "max": 22.109
+  },
+  "non2xxResponses": 0,
+  "invalidOrFailedResponses": 0,
+  "warmupInvalidOrFailedResponses": 0,
+  "statusCounts": {
+    "200": 1000
+  },
+  "limitations": [
+    "Measures loopback process liveness only; it does not measure queue or database readiness.",
+    "Record host load and LaunchRail commit separately; do not compare uncontrolled environments."
+  ]
+}

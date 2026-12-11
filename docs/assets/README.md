@@ -13,6 +13,7 @@ Before committing an asset:
 
 ## Current assets
 
-- `foundation-status-page.jpg` — Phase 1 web foundation page showing the available platform base and next milestone.
-- `deployment-runtime-log.png` — Real synthetic Node release after retry, showing recorded HTTP 200 and bounded runtime output. Captured from the actual viewport, without editing the image or hiding application controls.
-- `operations-dashboard.png` — Provisioned Grafana dashboard rendering local API and health-check observations; unexercised webhook series remain visibly empty. Incremental acceptance, not production or release approval.
+- `foundation-status-page.jpg` — Phase 1 web foundation page showing the initial platform base.
+- `project-workspace.png` — Authenticated operator console on clean revision `313ab33` showing organization switcher, project configuration, active and superseded release history, and accessible action controls.
+- `deployment-runtime-log.png` — Real synthetic Node deployment (`examples/apps/structured-logs`) after HTTP probe, showing recorded `HTTP 200` health-check latency and bounded structured JSON runtime output.
+- `operations-dashboard.png` — Provisioned Grafana `13.2.3` `LaunchRail Operations` dashboard rendering live Prometheus scrapes over the local acceptance run (`313ab33`).

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "scenario": "operational-benchmarks",
+  "mode": "all",
+  "startedAt": "2026-12-11T12:47:11.766Z",
+  "node": "v22.23.5",
+  "platform": "linux",
+  "architecture": "x64",
+  "environment": {
+    "launchRailCommit": "313ab33a0bfb1fbff8bd019c83354f219814519e",
+    "workingTreeClean": true,
+    "operatingSystem": "Linux 6.18.63-3-MANJARO",
+    "architecture": "x64",
+    "processorModel": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+    "processorCount": 8,
+    "totalMemoryBytes": 16520601600
+  },
+  "results": {
+    "logs": {
+      "requests": 100,
+      "concurrency": 8,
+      "warmupRequests": 10,
+      "elapsedSeconds": 0.966,
+      "requestsPerSecond": 103.56,
+      "invalidOrFailedResponses": 0,
+      "latencyMs": {
+        "samples": 100,
+        "min": 7.59,
+        "median": 74.966,
+        "p95": 125.439,
+        "max": 164.051
+      }
+    },
+    "webhooks": {
+      "totalDeliveries": 100,
+      "concurrency": 8,
+      "elapsedSeconds": 0.808,
+      "deliveriesPerSecond": 123.71,
+      "accepted202": 1,
+      "deduplicated200": 99,
+      "invalidOrFailedResponses": 0,
+      "latencyMs": {
+        "samples": 100,
+        "min": 22.955,
+        "median": 49.021,
+        "p95": 70.537,
+        "max": 186.731
+      }
+    }
+  },
+  "limitations": [
+    "Single-host local measurements only; results depend on cache state, host load, and configured limits.",
+    "Build cache comparison builds the minimal healthy example context twice under the configured BuildKit builder."
+  ]
+}

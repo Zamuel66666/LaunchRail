@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "scenario": "real-deployment-control-lifecycle",
+  "rollbackFault": "paused",
+  "startedAt": "2026-12-11T12:44:21.150Z",
+  "environment": {
+    "launchRailCommit": "313ab33a0bfb1fbff8bd019c83354f219814519e",
+    "workingTreeClean": true,
+    "operatingSystem": "Linux 6.18.63-3-MANJARO",
+    "architecture": "x64",
+    "processorModel": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+    "processorCount": 8,
+    "totalMemoryBytes": 16520601600
+  },
+  "projectId": "6f1fc9df-040d-4e53-a4a4-e5a4ac10cce6",
+  "sourceRevision": "313ab33a0bfb1fbff8bd019c83354f219814519e",
+  "deployments": {
+    "first": "cbcb2253-c10e-44de-aa4a-b1564104b396",
+    "unhealthy": "76601233-759e-40c6-a710-702659976517",
+    "second": "f2a7a194-7f80-462c-ba36-92827fe415ab",
+    "cancelled": "c5aa9ff1-b35d-4772-a531-135022fd2f9f"
+  },
+  "evidence": [
+    {
+      "check": "cbcb2253-c10e-44de-aa4a-b1564104b396:active",
+      "durationMs": 4574.430158
+    },
+    {
+      "check": "cbcb2253-c10e-44de-aa4a-b1564104b396:preview-http-200",
+      "durationMs": 1813.5623990000004
+    },
+    {
+      "check": "76601233-759e-40c6-a710-702659976517:deployment_failed",
+      "durationMs": 8505.445103
+    },
+    {
+      "check": "cbcb2253-c10e-44de-aa4a-b1564104b396:active",
+      "durationMs": 20.011280999999144
+    },
+    {
+      "check": "cbcb2253-c10e-44de-aa4a-b1564104b396:preview-http-200",
+      "durationMs": 7.394387000000279
+    },
+    {
+      "check": "f2a7a194-7f80-462c-ba36-92827fe415ab:active",
+      "durationMs": 4812.202071
+    },
+    {
+      "check": "cbcb2253-c10e-44de-aa4a-b1564104b396:superseded",
+      "durationMs": 9.879848000000493
+    },
+    {
+      "check": "f2a7a194-7f80-462c-ba36-92827fe415ab:preview-http-200",
+      "durationMs": 2016.4728490000016
+    },
+    {
+      "check": "rollback-target-paused",
+      "deploymentId": "cbcb2253-c10e-44de-aa4a-b1564104b396"
+    },
+    {
+      "check": "rollback-unhealthy-retains-current",
+      "durationMs": 8430.216786
+    },
+    {
+      "check": "f2a7a194-7f80-462c-ba36-92827fe415ab:active",
+      "durationMs": 10.315091000000393
+    },
+    {
+      "check": "f2a7a194-7f80-462c-ba36-92827fe415ab:preview-http-200",
+      "durationMs": 2.610537000000477
+    },
+    {
+      "check": "f2a7a194-7f80-462c-ba36-92827fe415ab:rolled_back",
+      "durationMs": 14871.473804000001
+    },
+    {
+      "check": "cbcb2253-c10e-44de-aa4a-b1564104b396:active",
+      "durationMs": 14.587940999997954
+    },
+    {
+      "check": "cbcb2253-c10e-44de-aa4a-b1564104b396:preview-http-200",
+      "durationMs": 16616.020067000005
+    },
+    {
+      "check": "f2a7a194-7f80-462c-ba36-92827fe415ab:preview-http-404",
+      "durationMs": 2.4333200000037323
+    },
+    {
+      "check": "c5aa9ff1-b35d-4772-a531-135022fd2f9f:cancelled",
+      "durationMs": 7448.848065999991
+    },
+    {
+      "check": "cbcb2253-c10e-44de-aa4a-b1564104b396:active",
+      "durationMs": 21.44453199999407
+    },
+    {
+      "check": "cbcb2253-c10e-44de-aa4a-b1564104b396:preview-http-200",
+      "durationMs": 5.250648000001092
+    },
+    {
+      "check": "cbcb2253-c10e-44de-aa4a-b1564104b396:stopped",
+      "durationMs": 18.760031999991043
+    },
+    {
+      "check": "cbcb2253-c10e-44de-aa4a-b1564104b396:preview-http-404",
+      "durationMs": 764.8477720000083
+    },
+    {
+      "check": "dedicated-project-runtime-cleanup",
+      "durationMs": 19170.783179000005
+    }
+  ],
+  "outcome": "passed"
+}

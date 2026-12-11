@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "scenario": "deployment-to-healthy-release",
+  "startedAt": "2026-12-11T12:46:44.915Z",
+  "apiOrigin": "http://127.0.0.1:4100",
+  "projectId": "05a4b762-f877-4156-9608-44ff68d77b32",
+  "sourceRevision": "313ab33a0bfb1fbff8bd019c83354f219814519e",
+  "requestedRuns": 5,
+  "outcomes": {
+    "active": 5,
+    "failed": 0,
+    "timeout": 0
+  },
+  "runs": [
+    {
+      "runNumber": 1,
+      "deploymentId": "6e4c65ee-817f-4a4d-9add-048945ffeec5",
+      "outcome": "active",
+      "finalState": "active",
+      "elapsedMs": 5225.3,
+      "stageTimingStatus": "available",
+      "stageDurationsMs": {
+        "queueWait": 40,
+        "sourcePreparation": 2888,
+        "imageBuild": 1524,
+        "runtimeStart": 556,
+        "healthAndPromotion": 39
+      }
+    },
+    {
+      "runNumber": 2,
+      "deploymentId": "6f6bf25f-c8f0-4c44-ba0f-833793b3694e",
+      "outcome": "active",
+      "finalState": "active",
+      "elapsedMs": 6173.8,
+      "stageTimingStatus": "available",
+      "stageDurationsMs": {
+        "queueWait": 44,
+        "sourcePreparation": 3311,
+        "imageBuild": 1744,
+        "runtimeStart": 652,
+        "healthAndPromotion": 37
+      }
+    },
+    {
+      "runNumber": 3,
+      "deploymentId": "6fafca84-fc83-4782-8e26-03f26467e569",
+      "outcome": "active",
+      "finalState": "active",
+      "elapsedMs": 4088.6,
+      "stageTimingStatus": "available",
+      "stageDurationsMs": {
+        "queueWait": 34,
+        "sourcePreparation": 1765,
+        "imageBuild": 1050,
+        "runtimeStart": 464,
+        "healthAndPromotion": 22
+      }
+    },
+    {
+      "runNumber": 4,
+      "deploymentId": "303abe1b-1237-4b93-bd7c-2ecc36ef75c4",
+      "outcome": "active",
+      "finalState": "active",
+      "elapsedMs": 6132.8,
+      "stageTimingStatus": "available",
+      "stageDurationsMs": {
+        "queueWait": 20,
+        "sourcePreparation": 2511,
+        "imageBuild": 2491,
+        "runtimeStart": 630,
+        "healthAndPromotion": 48
+      }
+    },
+    {
+      "runNumber": 5,
+      "deploymentId": "efd89742-2891-491f-9fb0-cb3b8247ae48",
+      "outcome": "active",
+      "finalState": "active",
+      "elapsedMs": 5124.7,
+      "stageTimingStatus": "available",
+      "stageDurationsMs": {
+        "queueWait": 29,
+        "sourcePreparation": 2914,
+        "imageBuild": 1404,
+        "runtimeStart": 618,
+        "healthAndPromotion": 55
+      }
+    }
+  ],
+  "stageSummaryMs": {
+    "queueWait": {
+      "samples": 5,
+      "medianMs": 34,
+      "p95Ms": 44
+    },
+    "sourcePreparation": {
+      "samples": 5,
+      "medianMs": 2888,
+      "p95Ms": 3311
+    },
+    "imageBuild": {
+      "samples": 5,
+      "medianMs": 1524,
+      "p95Ms": 2491
+    },
+    "runtimeStart": {
+      "samples": 5,
+      "medianMs": 618,
+      "p95Ms": 652
+    },
+    "healthAndPromotion": {
+      "samples": 5,
+      "medianMs": 39,
+      "p95Ms": 55
+    }
+  },
+  "timeoutMs": 900000,
+  "pollIntervalMs": 1000,
+  "node": "v22.23.5",
+  "platform": "linux",
+  "architecture": "x64",
+  "environment": {
+    "launchRailCommit": "313ab33a0bfb1fbff8bd019c83354f219814519e",
+    "workingTreeClean": true,
+    "operatingSystem": "Linux 6.18.63-3-MANJARO",
+    "architecture": "x64",
+    "processorModel": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+    "processorCount": 8,
+    "totalMemoryBytes": 16520601600
+  },
+  "sideEffects": [
+    "Creates 5 durable deployment(s) and associated build/runtime resources.",
+    "Each successful candidate may become active and replace the project's current active release.",
+    "The script does not cancel, stop, or delete created deployments or resources."
+  ],
+  "limitations": [
+    "Run only against a dedicated local demo project and an exact commit selected for benchmarking.",
+    "Sequential runs may have different cache state and replace the active release; record those conditions explicitly.",
+    "Stage intervals derive from persisted lifecycle timestamps, not isolated resource timers, and do not include host resource telemetry.",
+    "Record the LaunchRail commit, cache state, machine/service versions, and host load separately.",
+    "The session cookie is never included in output; protect the shell environment and stdout artifact."
+  ]
+}

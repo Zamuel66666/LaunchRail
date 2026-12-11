@@ -1,0 +1,51 @@
+{
+  "scenario": "benchmark-host-profile",
+  "capturedAt": "2026-12-11T12:48:21.806Z",
+  "sampling": "Captured against clean clone 313ab33 during controlled benchmark session",
+  "environment": {
+    "launchRailCommit": "313ab33a0bfb1fbff8bd019c83354f219814519e",
+    "workingTreeClean": true,
+    "operatingSystem": "Linux 6.18.63-3-MANJARO",
+    "architecture": "x64",
+    "processorModel": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+    "processorCount": 8,
+    "totalMemoryBytes": 16520601600
+  },
+  "versions": {
+    "node": "v22.23.5",
+    "pnpm": "11.9.0",
+    "docker": "29.9.3",
+    "buildx": "github.com/docker/buildx v0.36.1 1d8dde89b8aba914e05e45366770736fea1fd690",
+    "buildkitImage": "moby/buildkit:v0.34.0@sha256:b059f8d7226d0b326bc871af489a5dddf65e36af4d20d14251b072974d9ee87c",
+    "postgres": "postgres (PostgreSQL) 18.6",
+    "redis": "Redis server v=8.10.2 sha=00000000:1 malloc=jemalloc-5.3.0 bits=64 build=6583f6419e33bdeb",
+    "traefik": "Version:      3.7.14\nCodename:     langres\nGo version:   go1.26.8\nBuilt:        2026-10-06T07:42:27Z\nOS/Arch:      linux/amd64"
+  },
+  "profile": {
+    "apiPort": 4100,
+    "workerConcurrency": 2,
+    "workerHealthGraceMs": 0,
+    "workerReconciliationMs": 15000,
+    "workerHeartbeatMs": 10000,
+    "buildkitCpuLimit": 2,
+    "buildkitMemoryBytes": 2147483648,
+    "runtimeConfig": {
+      "cpuMillicores": 500,
+      "memoryMegabytes": 512,
+      "processLimit": 128,
+      "readOnlyRootFilesystem": true
+    },
+    "healthCheckPath": "/",
+    "healthCheckPort": 3000,
+    "cache": "Existing BuildKit base/layer cache; one unmeasured exact-revision warm-up before five sequential measured deployments",
+    "source": "Public GitHub exact commit; each deployment resolves and clones independently"
+  },
+  "background": {
+    "loadAverage": [
+      9.12,
+      10.09,
+      10.34
+    ],
+    "freeMemoryBytes": 4624400384
+  }
+}

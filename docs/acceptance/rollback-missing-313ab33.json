@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "scenario": "real-deployment-control-lifecycle",
+  "rollbackFault": "missing",
+  "startedAt": "2026-12-11T12:43:01.790Z",
+  "environment": {
+    "launchRailCommit": "313ab33a0bfb1fbff8bd019c83354f219814519e",
+    "workingTreeClean": true,
+    "operatingSystem": "Linux 6.18.63-3-MANJARO",
+    "architecture": "x64",
+    "processorModel": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+    "processorCount": 8,
+    "totalMemoryBytes": 16520601600
+  },
+  "projectId": "7fc898c3-476e-4812-93b6-151531564488",
+  "sourceRevision": "313ab33a0bfb1fbff8bd019c83354f219814519e",
+  "deployments": {
+    "first": "1d5cba0d-76d8-4c6d-bc52-6f14d5161ff8",
+    "unhealthy": "28a1fcee-6b40-44ca-9b12-db1d6767a278",
+    "second": "5a76583c-f503-4335-a1fc-59c9fb8c9512",
+    "cancelled": "a1770a0b-3e26-4ca8-bf79-fb146e518650"
+  },
+  "evidence": [
+    {
+      "check": "1d5cba0d-76d8-4c6d-bc52-6f14d5161ff8:active",
+      "durationMs": 4040.2518790000004
+    },
+    {
+      "check": "1d5cba0d-76d8-4c6d-bc52-6f14d5161ff8:preview-http-200",
+      "durationMs": 2062.087474
+    },
+    {
+      "check": "28a1fcee-6b40-44ca-9b12-db1d6767a278:deployment_failed",
+      "durationMs": 8283.380513
+    },
+    {
+      "check": "1d5cba0d-76d8-4c6d-bc52-6f14d5161ff8:active",
+      "durationMs": 21.869958999999653
+    },
+    {
+      "check": "1d5cba0d-76d8-4c6d-bc52-6f14d5161ff8:preview-http-200",
+      "durationMs": 7.893444000001182
+    },
+    {
+      "check": "5a76583c-f503-4335-a1fc-59c9fb8c9512:active",
+      "durationMs": 3762.569657
+    },
+    {
+      "check": "1d5cba0d-76d8-4c6d-bc52-6f14d5161ff8:superseded",
+      "durationMs": 10.569801999998163
+    },
+    {
+      "check": "5a76583c-f503-4335-a1fc-59c9fb8c9512:preview-http-200",
+      "durationMs": 2018.7778020000005
+    },
+    {
+      "check": "rollback-target-missing",
+      "deploymentId": "1d5cba0d-76d8-4c6d-bc52-6f14d5161ff8"
+    },
+    {
+      "check": "5a76583c-f503-4335-a1fc-59c9fb8c9512:rolled_back",
+      "durationMs": 9306.453815
+    },
+    {
+      "check": "1d5cba0d-76d8-4c6d-bc52-6f14d5161ff8:active",
+      "durationMs": 13.487434000002395
+    },
+    {
+      "check": "1d5cba0d-76d8-4c6d-bc52-6f14d5161ff8:preview-http-200",
+      "durationMs": 21164.762844
+    },
+    {
+      "check": "5a76583c-f503-4335-a1fc-59c9fb8c9512:preview-http-404",
+      "durationMs": 1.3903599999975995
+    },
+    {
+      "check": "a1770a0b-3e26-4ca8-bf79-fb146e518650:cancelled",
+      "durationMs": 7717.689087999999
+    },
+    {
+      "check": "1d5cba0d-76d8-4c6d-bc52-6f14d5161ff8:active",
+      "durationMs": 13.963923000002978
+    },
+    {
+      "check": "1d5cba0d-76d8-4c6d-bc52-6f14d5161ff8:preview-http-200",
+      "durationMs": 6.395394999999553
+    },
+    {
+      "check": "1d5cba0d-76d8-4c6d-bc52-6f14d5161ff8:stopped",
+      "durationMs": 22.150620000000345
+    },
+    {
+      "check": "1d5cba0d-76d8-4c6d-bc52-6f14d5161ff8:preview-http-404",
+      "durationMs": 770.6272170000011
+    },
+    {
+      "check": "dedicated-project-runtime-cleanup",
+      "durationMs": 19089.261275999997
+    }
+  ],
+  "outcome": "passed"
+}

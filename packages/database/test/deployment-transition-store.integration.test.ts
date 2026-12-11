@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { InvalidDeploymentTransitionError } from "@launchrail/domain";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -621,5 +622,155 @@ describeWithDatabase("PostgresDeploymentTransitionStore", () => {
     expect(projectDeployments.find(({ state }) => state === "active")?.id).toBe(
       releases[0]?.deploymentId,
     );
+  });
+
+  it("serializes concurrent promotion and stop without deadlocks or stale active pointers", async () => {
+    const active = await seedDeployment({ state: "active" });
+    const candidate = await seedDeployment({
+      healthChecked: true,
+      organizationId: active.organizationId,
+      projectId: active.projectId,
+      state: "health_checking",
+    });
+    await client.db.insert(schema.activeReleases).values({
+      deploymentId: active.deploymentId,
+      organizationId: active.organizationId,
+      projectId: active.projectId,
+    });
+
+    const results = await Promise.allSettled([
+      store.promote({
+        deploymentId: candidate.deploymentId,
+        idempotencyKey: "race-promote-candidate",
+        organizationId: candidate.organizationId,
+      }),
+      store.transition({
+        deploymentId: active.deploymentId,
+        idempotencyKey: "race-stop-active",
+        organizationId: active.organizationId,
+        to: "stopped",
+      }),
+    ]);
+
+    const [promoteResult, stopResult] = results;
+    expect(promoteResult?.status).toBe("fulfilled");
+    if (stopResult?.status === "rejected") {
+      expect(
+        stopResult.reason instanceof InvalidDeploymentTransitionError ||
+          stopResult.reason instanceof DeploymentPersistenceConflictError,
+      ).toBe(true);
+    }
+    const [activeRow] = await client.db
+      .select({ state: schema.deployments.state })
+      .from(schema.deployments)
+      .where(eq(schema.deployments.id, active.deploymentId));
+    const [candidateRow] = await client.db
+      .select({ state: schema.deployments.state })
+      .from(schema.deployments)
+      .where(eq(schema.deployments.id, candidate.deploymentId));
+    const releases = await client.db
+      .select()
+      .from(schema.activeReleases)
+      .where(eq(schema.activeReleases.projectId, active.projectId));
+
+    expect(candidateRow?.state).toBe("active");
+    expect(releases).toHaveLength(1);
+    expect(releases[0]?.deploymentId).toBe(candidate.deploymentId);
+    expect(activeRow?.state).toBe(stopResult?.status === "fulfilled" ? "stopped" : "superseded");
+  });
+
+  it("serializes concurrent stop and rollback on the active release cleanly", async () => {
+    const active = await seedDeployment({ state: "active" });
+    await seedDeployment({
+      healthChecked: true,
+      organizationId: active.organizationId,
+      projectId: active.projectId,
+      state: "superseded",
+    });
+    await client.db.insert(schema.activeReleases).values({
+      deploymentId: active.deploymentId,
+      organizationId: active.organizationId,
+      projectId: active.projectId,
+    });
+
+    const results = await Promise.allSettled([
+      store.transition({
+        deploymentId: active.deploymentId,
+        idempotencyKey: "race-stop-vs-rollback",
+        organizationId: active.organizationId,
+        to: "stopped",
+      }),
+      store.rollback({
+        deploymentId: active.deploymentId,
+        idempotencyKey: "race-rollback-vs-stop",
+        organizationId: active.organizationId,
+      }),
+    ]);
+
+    const fulfilled = results.filter((result) => result.status === "fulfilled");
+    const rejected = results.filter((result) => result.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(
+      rejected[0]?.reason instanceof InvalidDeploymentTransitionError ||
+        rejected[0]?.reason instanceof DeploymentPersistenceConflictError,
+    ).toBe(true);
+
+    const [activeRow] = await client.db
+      .select({ state: schema.deployments.state })
+      .from(schema.deployments)
+      .where(eq(schema.deployments.id, active.deploymentId));
+    const releases = await client.db
+      .select()
+      .from(schema.activeReleases)
+      .where(eq(schema.activeReleases.projectId, active.projectId));
+    if (activeRow?.state === "stopped") {
+      expect(releases).toHaveLength(0);
+    } else {
+      expect(activeRow?.state).toBe("rolling_back");
+      expect(releases).toHaveLength(1);
+    }
+  });
+
+  it("serializes concurrent cancellation and promotion on the same candidate cleanly", async () => {
+    const candidate = await seedDeployment({ healthChecked: true, state: "health_checking" });
+
+    const results = await Promise.allSettled([
+      store.transition({
+        deploymentId: candidate.deploymentId,
+        idempotencyKey: "race-cancel-candidate",
+        organizationId: candidate.organizationId,
+        to: "cancelling",
+      }),
+      store.promote({
+        deploymentId: candidate.deploymentId,
+        idempotencyKey: "race-promote-same-candidate",
+        organizationId: candidate.organizationId,
+      }),
+    ]);
+
+    const fulfilled = results.filter((result) => result.status === "fulfilled");
+    const rejected = results.filter((result) => result.status === "rejected");
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(
+      rejected[0]?.reason instanceof InvalidDeploymentTransitionError ||
+        rejected[0]?.reason instanceof DeploymentPersistenceConflictError,
+    ).toBe(true);
+
+    const [candidateRow] = await client.db
+      .select({ state: schema.deployments.state })
+      .from(schema.deployments)
+      .where(eq(schema.deployments.id, candidate.deploymentId));
+    const releases = await client.db
+      .select()
+      .from(schema.activeReleases)
+      .where(eq(schema.activeReleases.projectId, candidate.projectId));
+    if (candidateRow?.state === "active") {
+      expect(releases).toHaveLength(1);
+    } else {
+      expect(candidateRow?.state).toBe("cancelling");
+      expect(releases).toHaveLength(0);
+    }
   });
 });

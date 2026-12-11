@@ -1606,15 +1606,14 @@ export class PostgresDeploymentJobStore implements DeploymentJobStore {
       if (deployment.state !== "deploying")
         return { kind: "state_mismatch", state: deployment.state };
       const [project] = await transaction
-        .select()
+        .select({ id: projects.id })
         .from(projects)
         .where(
           and(
             eq(projects.id, deployment.projectId),
             eq(projects.organizationId, deployment.organizationId),
           ),
-        )
-        .for("update");
+        );
       const [artifact] = await transaction
         .select()
         .from(deploymentBuildArtifacts)

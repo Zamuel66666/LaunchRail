@@ -135,6 +135,28 @@ export async function transitionDeploymentInTransaction(
 ): Promise<DeploymentTransitionResult> {
   assertTransitionCommand(command);
 
+  const [located] = await transaction
+    .select({ projectId: deployments.projectId })
+    .from(deployments)
+    .where(
+      and(
+        eq(deployments.id, command.deploymentId),
+        eq(deployments.organizationId, command.organizationId),
+      ),
+    );
+
+  if (located === undefined) {
+    throw new DeploymentNotFoundError();
+  }
+
+  await transaction
+    .select({ id: projects.id })
+    .from(projects)
+    .where(
+      and(eq(projects.id, located.projectId), eq(projects.organizationId, command.organizationId)),
+    )
+    .for("update");
+
   const [deployment] = await transaction
     .select()
     .from(deployments)
@@ -394,6 +416,35 @@ export class PostgresDeploymentTransitionStore implements DeploymentTransitionSt
     }
 
     const result = await this.db.transaction(async (transaction) => {
+      const [located] = await transaction
+        .select({ projectId: deployments.projectId })
+        .from(deployments)
+        .where(
+          and(
+            eq(deployments.id, command.deploymentId),
+            eq(deployments.organizationId, command.organizationId),
+          ),
+        );
+
+      if (located === undefined) {
+        throw new DeploymentNotFoundError();
+      }
+
+      const [project] = await transaction
+        .select({ id: projects.id })
+        .from(projects)
+        .where(
+          and(
+            eq(projects.id, located.projectId),
+            eq(projects.organizationId, command.organizationId),
+          ),
+        )
+        .for("update");
+
+      if (project === undefined) {
+        throw new DeploymentNotFoundError();
+      }
+
       const [candidate] = await transaction
         .select()
         .from(deployments)
@@ -422,21 +473,6 @@ export class PostgresDeploymentTransitionStore implements DeploymentTransitionSt
       if (priorCommand !== undefined) {
         assertReplayTarget(priorCommand.result, command.deploymentId, "active");
         return replayResult(priorCommand.result);
-      }
-
-      const [project] = await transaction
-        .select({ id: projects.id })
-        .from(projects)
-        .where(
-          and(
-            eq(projects.id, candidate.projectId),
-            eq(projects.organizationId, command.organizationId),
-          ),
-        )
-        .for("update");
-
-      if (project === undefined) {
-        throw new DeploymentNotFoundError();
       }
 
       assertDeploymentTransition(candidate.state, "active");

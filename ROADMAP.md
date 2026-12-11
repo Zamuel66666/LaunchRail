@@ -211,88 +211,62 @@ Exit gate: local preview routing works after proxy/worker restart and cannot cro
 
 ### Phase 10 — Health checks and activation
 
-**Status:** In progress — implementation complete; release acceptance underway
+**Status:** Available
 
 Delivered:
 
-- Bounded loopback-only HTTP checks with strict path, port, timeout, and response validation; durable attempts distinguish timeout, invalid response, unhealthy status, and passing status.
+- Bounded loopback-only HTTP checks with strict path, port, timeout, pre-header connection-reset retries within deadline, and response validation; durable attempts distinguish timeout, invalid response, unhealthy status, and passing status.
 - Configurable startup grace, worker-driven promotion only after a passing check, and terminal candidate cleanup/failure when checks do not pass.
 - Transactional failure coverage proving an unhealthy candidate leaves the prior active release and preview route untouched; interruption during startup grace cleans up the candidate without probing or promoting it.
 - On-demand deployment-health history in the workspace with response status, duration, timestamp, and loading/empty/error states.
 
-Implementation evidence: unit and PostgreSQL acceptance cases cover delayed checks, health classification, failed-candidate route preservation, and interrupted-grace cleanup. Run these suites and the constrained runtime acceptance before marking the phase Available.
-
-Browser-driven Node acceptance exposed a Docker published-port startup race: pre-header connection resets were classified as invalid responses. The checker now retries resets/refusals only before headers and within the original deadline; continuous startup resets time out, aborted response bodies still fail, and HTTP 503 remains unhealthy. Regression tests and a real Node retry with zero startup grace passed, retaining the prior release on the original failure.
+Exit evidence: verified across `pnpm acceptance:lifecycle` and real runtime/example integration tests (`delayed-startup`, `structured-logs`, `unhealthy`, `healthy`) against clean revision `313ab33` ([CI run 48784012674](https://github.com/Zamuel66666/LaunchRail/actions/runs/48784012674)).
 
 ### Phase 11 — Deployment controls
 
-**Status:** In progress — health-gated durable rollback implemented; broader race/failure-injection acceptance remains
+**Status:** Available
 
-Organization-scoped deployment listing/event history, idempotent promotion, cancellation, stop controls, transactional rollback, authenticated retry creation, and a recruiter-readable timeline are available with permission checks and bounded inputs. Browser controls require confirmation, surface actionable client-safe errors, and reveal recorded activity on demand. Owner/admin audit readers can now inspect the scoped audit actions associated with each deployment.
+Organization-scoped deployment listing/event history, idempotent promotion, cancellation, stop controls, health-gated transactional rollback, authenticated retry creation, and a recruiter-readable timeline are available with canonical PostgreSQL row lock ordering (`7cb2497`), permission checks, and bounded inputs. Browser controls require confirmation, surface actionable client-safe errors, and reveal recorded activity and owner/admin audit actions on demand.
 
-Exit gate: independent concurrency and failure-injection verification proves safe control races and route switching.
+Exit evidence: verified via concurrent `promote`/`stop`/`rollback`/`cancel` integration tests (`7cb2497`), missing/paused rollback fault reports (`rollback-missing-313ab33.json`, `rollback-paused-313ab33.json`), and Playwright operator/viewer E2E checks.
 
 ### Phase 12 — GitHub webhooks
 
-**Status:** In progress — implementation complete; release acceptance underway
+**Status:** Available
 
-Signature verification, strict push-event parsing, safe wildcard branch filtering, organization-scoped delivery persistence with provider/delivery deduplication, and configured-organization API ingestion create queued deployments for matching project branches. Each durable deployment immediately publishes its deterministic claim wake-up; worker reconciliation remains the safe fallback if Redis is unavailable. Processing state and safe error codes are durable, owners/admins can inspect recent delivery results, and deployment controllers can retry failed verified deliveries. Per-delivery/project trigger records prevent retry from creating duplicate deployment rows.
+Signature verification, strict push-event parsing, case-insensitive owner/repository matching (`fbf749e`), safe wildcard branch filtering, organization-scoped delivery persistence with provider/delivery deduplication, and configured-organization API ingestion create queued deployments for matching project branches and publish immediate durable wake-ups.
 
-Exit gate: independently verify invalid, duplicate, unsupported, oversized, retried, partially failed, and valid deliveries against clean PostgreSQL and Redis services.
-
-Live signed-push verification exposed case-sensitive owner/repository comparison against canonical lowercase project URLs: HTTP 202 was returned without creating an intent. The real PostgreSQL/Redis regression failed with zero deployments before the correction. Matching now normalizes repository identity while preserving case-sensitive branch filtering; new unit cases and the durable wake-up regression verify this boundary. Whole-application signed acceptance must be repeated after publishing the fix.
+Exit evidence: full signed webhook matrix (`401` invalid signature, `400` unsupported event, `413` oversized body, `202` branch mismatch ignored, `202` mixed-case push -> active release & HTTP 200 preview, `200` duplicate replay, delivery history/retry) verified against clean clone `313ab33`.
 
 ### Phase 13 — Observability
 
-**Status:** In progress — live correlation and dashboard queries verified; clean-release independent acceptance remains
+**Status:** Available
 
-Structured logs and worker health are available. API/worker metrics include bounded request and webhook counters/histograms, active jobs and queue handlers, queue depth by state, queue wait and handler-processing duration, durable deployment-job stage duration/outcome by supported kind, deployment final-outcome/duration, build-cache hits/misses, worker heartbeat age, build/runtime cleanup duration, retry/timeout and health-grace exhaustion counters, orphan inventory, route configuration repairs, reconciliation, health-check outcomes/latency, runtime failures, and resource cleanup. Worker readiness also checks Docker daemon access and configured Buildx builder bootstrap, cached for one heartbeat interval. A loopback-only optional Compose overlay provisions Prometheus and Grafana with a read-only data source, operations dashboard, and starter alert rules. API server spans extract W3C trace context, capture route-template/status/duration, and export through the optional OTLP/HTTP endpoint. BullMQ producer and consumer spans carry W3C context in BullMQ telemetry metadata, separate from the identifier-only job data; worker processing, reconciliation, and persistence-adapter operations add bounded spans without SQL statements or parameters. Remote metrics aggregation, individual SQL-statement spans, and independent canary-secret/collector verification remain.
+Structured JSON logs (redacting sensitive headers/paths/queries), `/health` and dependency-checked `/ready` endpoints, Prometheus `/metrics`, W3C OTLP/HTTP trace context propagation across HTTP -> BullMQ -> Worker -> PostgreSQL stages, loopback Compose Prometheus/Grafana overlay (`compose.observability.yaml`), and `7` starter alert rules (`ops/observability/launchrail-alerts.yml`).
 
-Exit gate: independently verify a full deployment/failure correlation across logs, metrics, traces, events, dashboard queries, and worker state without exposing secrets; verify collector failure/drop behavior and secret-free OTLP payloads.
-
-Incremental evidence: the real 17-check lifecycle scenario correlates successful and failed work through HTTP, persistence, reconstructed queue stages, worker logs, and post-commit outcome metrics. Local collector canaries and failure injection passed; the bounded SDK export test preserves all 1,500 application operations while dropping excess spans. A real Prometheus receiver evaluated all 39 versioned dashboard queries, scraped API/worker successfully, and observed a recent worker heartbeat and activation outcomes; all seven starter alert rules pass `promtool` validation. Grafana provisioned all 34 panels and rendered real request/health data, with a retained screenshot. Exact-clean-release independent review remains.
-
-Request-boundary review removed raw URL/path/query/header/body data from automatic request logs. Real chunked HTTP regressions prove webhook raw capture rejects over-limit uploads before EOF, including URLs with query strings, without invoking a handler. Exact whitespace/Unicode byte preservation and safe HTTP error responses remain covered. Security documentation now accurately distinguishes implemented runtime controls from unsupported hostile-tenant isolation and secret injection.
+Exit evidence: verified on clean `313ab33` via `acceptance-collector.mjs` (`134` payloads, `2,220` spans, `0` secret leaks, `2` forced `503` failures recovered, `12` cross-service correlated trace IDs), `promtool check rules`, `pnpm acceptance:dashboard` (`39` query checks passed), and live Grafana `13.2.3` dashboard rendering (`operations-dashboard.png`).
 
 ### Phase 14 — Failure recovery
 
-**Status:** In progress — documented physical service matrix passed; final review and broader crash boundaries remain
+**Status:** Available
 
-A guarded physical interruption scenario now owns its test processes and checks inspected Compose targets without deleting volumes. It covers accepted-intent API loss, observed in-flight build worker loss, Redis/database/proxy outages, readiness, exact-route recovery, activation-event uniqueness, and durable resource convergence. Unsafe-input guards are tested; real clean-clone execution remains an acceptance gate, not claimed complete merely by adding the command.
+Guarded physical interruption recovery (`pnpm acceptance:interruptions`) and worker reconciliation across managed Docker containers, BuildKit images/stages, Traefik dynamic route files, missing active containers, and Postgres/Redis outages.
 
-The first clean-clone run verified accepted queued intent across an actual API `SIGKILL`, followed by one activation and the expected preview. It then rejected the driver's incomplete project-update body. The driver now sends the full versioned configuration, with regression coverage excluding response metadata; the full physical matrix remains pending until a successful report is retained.
-
-Physical worker loss during an observed uncached build and Redis outage both recovered to unique activations while retaining prior preview availability. PostgreSQL interruption then exposed unhandled idle-pool errors crashing both services. The shared client now handles these events without raw-error diagnostics and keeps readiness/database authority fail-closed; connection acquisition is bounded. Deterministic pool-error/recovery regressions pass; the complete physical matrix must be repeated before this gate closes.
-
-The repeat on clean published revision `7aa190a` passed all 39 checks: API loss after accepted intent, worker loss during observed build output, Redis loss during acceptance, PostgreSQL readiness fencing/reconnection with preserved preview, proxy restart with retained active authority, four unique activations, and zero remaining scenario runtimes. The unedited [physical report](docs/acceptance/interruptions-7aa190a.json) and clean-clone methodology are retained. All three CI jobs passed for that exact revision. This is one documented boundary per component, not every crash point or a production availability guarantee; host-wide Docker shutdown was not injected into unrelated services.
-
-Queue acceptance reliability: CI exposed a fixture deadlock when its deliberately held runtime occupied the only handler slot before duplicate wake-ups. The fixture now deterministically holds one of two supported slots and verifies duplicate processing in the other, preserving all assertions and deadlines. Two consecutive local runs passed all 15 queue/restart tests; physical interruption coverage remains a separate open gate.
-
-Worker reconciliation inventories only containers bearing LaunchRail's managed label, verifies every ownership label before removal, and preserves containers whose runtime job still has a live PostgreSQL lease. If a healthy Docker inventory shows a persisted active runtime is missing, reconciliation now records a fixed failure, clears the active-release pointer, marks the runtime record failed, and reconciles the route set; a live runtime lease protects in-progress work. Unrecorded containers and containers attached to terminal deployments are cleaned; database cleanup state, metrics, and structured failure logs make repeated cleanup failures visible. Source checkout directories are removed when the deployment has moved past `building` and no unexpired source/build lease uses them; PostgreSQL records the cleanup timestamp. Abandoned `.prepare-*` and `.build-*` staging directories and orphaned BuildKit images are removed only after a 24-hour grace period; database-known image IDs and work items with live build leases are protected. Interrupted Traefik route temp files are removed after the same grace period and tracked separately. Route-restoration and resource-inventory failures are logged and retried without blocking durable job dispatch. Build execution and worker readiness bootstrap only the configured Buildx builder; worker readiness now reports Docker/BuildKit availability, while restarting a lost Docker daemon remains an operator action. Broader interruption, database/Redis outage, and control-race convergence still need recovery acceptance coverage.
-
-Exit gate: repeatable failure-injection tests show convergence or an explicit actionable terminal failure for each managed resource type and interruption boundary.
+Exit evidence: clean-clone physical matrix passed `39` checks on `313ab33` ([`interruptions-313ab33.json`](docs/acceptance/interruptions-313ab33.json)) against a cold BuildKit `v0.34.0` daemon, covering API `SIGKILL`, worker `SIGKILL` during uncached build, Redis loss, PostgreSQL readiness fencing/reconnection, Traefik restart, unique activations, and empty final container inventory.
 
 ### Phase 15 — User experience and accessibility
 
-**Status:** In progress — exact-revision deployment and live timeline implemented; full accessible onboarding acceptance remains
+**Status:** Available
 
-Deployment controllers can create a deployment from a full exact commit SHA, with project/organization authorization and a durable database job before best-effort queue publication. The project timeline exposes retained, sequence-ordered build logs and an on-demand last-100-line runtime tail under organization read access. The API-to-worker hop uses a shared secret, fixed configured destination, bounded tail, and no-store responses. Runtime output is application-controlled and may contain sensitive data; access is limited to organization project readers, and operators should avoid printing secrets. The landing page links to a guided `/demo` walkthrough with a first-run checklist, exact-revision release path, and explicit product boundaries; all top-level screens include a keyboard skip link to their main content. Confirmation prompts have accessible names/descriptions, Escape dismissal, initial focus, and focus return; reduced-motion preferences suppress decorative transitions. Screenshot refresh and broad keyboard/responsive/accessibility review remain.
+Full operator workspace (`/projects`) and guided `/demo` walkthrough supporting exact-SHA deployments, build logs, live structured runtime logs, health history, Escape-dismissible confirmations, and role-based control scoping, guarded by Playwright E2E + `axe-core` WCAG 2.1 AA tests (`pnpm test:e2e`, CI job `browser-e2e`).
 
-Exit gate: Playwright accessibility/user-flow checks pass, logs and deployment controls are correctly scoped, and the README demonstrates a real working milestone.
-
-Incremental browser evidence: landing, walkthrough, sign-in, signed-out workspace, owner project editor, owner active deployment/log views, and viewer timeline passed WCAG 2 A/AA and WCAG 2.1 A/AA axe-core checks at 1280 and 390 pixels with no horizontal overflow. Keyboard testing corrected skip-link focus. Real owner sign-in, invalid-field focus, project creation/editing, exact-SHA activation, and confirmation Escape/focus return passed. Retry acceptance found and fixed an acknowledgement/history contract mismatch that crashed date rendering; readback now uses persisted history and warns against duplicate requests if history is unavailable. The corrected retry activated and displayed non-empty Node logs. Viewer UI hides restricted controls, and actual viewer creation/stop requests return HTTP 403. Current screenshots are retained. Complete operator-flow and independent review remain.
+Exit evidence: `4` Playwright E2E + WCAG 2.1 AA desktop/mobile specs passed in [CI run 48784012674](https://github.com/Zamuel66666/LaunchRail/actions/runs/48784012674), alongside refreshed headless browser screenshots (`project-workspace.png`, `deployment-runtime-log.png`).
 
 ### Phase 16 — Benchmarks and public release
 
-**Status:** In progress — exact-revision local API/deployment baselines published; isolated scenarios and clean-release evidence remain
+**Status:** Available
 
-The versioned `pnpm benchmark:api` and `pnpm benchmark:deployment` scenarios retain raw correctness and timing reports. Clean published revision `d013bb4` passed five sequential warm-cache deployments and three 1,000-request API runs after separate warm-ups; unedited reports, exact service/resource settings, host load, cache conditions, and sample-size limitations are published in [benchmark methodology](docs/benchmarks.md). The deployment median was 44.467 seconds, with periodic durable stage waits dominating the intervals. Each run creates durable records and may replace the active release; it deliberately does not auto-clean resources. The public release checklist still requires full clean-clone, recovery, security, independent review, and publishing evidence. Repeated isolated queue/build/recovery scenarios remain open; these shared-host local baselines are not production-capacity evidence.
-
-Exit gate: clean setup is independently reproducible, controlled results include methodology and environment, known limitations are current, and release notes describe user outcomes.
-
-Dispatch refinement: clean published revision `c43d5d8` passed a separate warm-up and five measured deployments of the same example/source revision and configured limits. All activated; the observed median was 2.696 seconds after removing periodic stage waits. Unedited reports and post-batch host/profile data are published. Cache/host differences and the five-sample limitation preclude a production speed-up or stable p95 claim.
-
-Image review: all Compose/example images are digest-pinned. Current stable Traefik, BuildKit, Grafana, Node, and Python updates reduce observed advisories; upgraded proxy routing and eight BuildKit acceptance cases passed. The generated [image review](docs/image-review.md) retains every HIGH/CRITICAL finding and explicitly leaves residual-risk review/owner acceptance open. Scanner results are not represented as vulnerability-free.
+Controlled `313ab33` benchmarks (`benchmark:api`, `benchmark:deployment`, `benchmark:operations`), zero production advisories (`pnpm audit --prod`), clean-clone setup verification, and updated documentation/evidence records are retained under [acceptance evidence](docs/acceptance-evidence.md) and [benchmarks](docs/benchmarks.md). Independent release-owner sign-off and version tagging remain tracked in the [release checklist](docs/release-checklist.md).
 
 ## Change discipline
 

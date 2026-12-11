@@ -2,7 +2,7 @@
 
 ## Plain-language overview
 
-LaunchRail separates the quick work of accepting a deployment request from the slow and failure-prone work of preparing source, building, starting, and checking an application. The Phase 6 foundation durably records background work in PostgreSQL, uses BullMQ only to wake a dedicated worker, verifies an immutable public GitHub revision, and prepares a bounded checkout before any build. A future deployment-start API will create that intent; build, runtime, health, and routing stages remain later phases.
+LaunchRail separates the quick work of accepting a deployment request from the slow and failure-prone work of preparing source, building an OCI image with constrained BuildKit, starting a hardened container runtime, probing health checks, and updating Traefik preview routing. PostgreSQL durably owns deployments, transitions, encrypted secrets, webhook deliveries, build logs, audit events, and release locks; BullMQ wakes a dedicated worker process without carrying secrets or project settings.
 
 The first version is a modular monolith with a separate worker process. This keeps local operation and transactions understandable while preserving boundaries that can be extracted later if measured needs justify it.
 
@@ -45,21 +45,20 @@ flowchart LR
     Docker --> Workload["Restricted app container"]
     Traefik --> Workload
 
-    API --> OTel["OpenTelemetry collector"]
-    Worker --> OTel
-    OTel --> Prom["Prometheus-compatible metrics"]
+    API --> Prometheus["Prometheus metrics & OTLP traces"]
+    Worker --> Prometheus
 ```
 
-The web application may initially be served separately during development. The API remains the authorization and orchestration boundary; browser code does not talk directly to Docker, Redis, or the database.
+The web application runs alongside the Fastify API (`apps/web` and `apps/api`). The API remains the sole authentication, authorization, and orchestration boundary; browser code never talks directly to Docker, Redis, BuildKit, Traefik, or PostgreSQL.
 
 ## Component responsibilities
 
 ### Web application
 
-- Presents authentication and the implemented organization project workspace; deployment, log, health, and release controls remain planned.
-- Uses generated API types and treats server state as authoritative.
-- Consumes server-sent events for ordered, resumable deployment events and log chunks.
-- Confirms destructive operations and provides accessible loading, empty, success, and failure states.
+- Presents sign-in, role-aware organization project CRUD, write-only encrypted environment variable controls, deployment timeline with manual commit deploy/retry/cancel/rollback/stop controls, health checks, retained build logs, live runtime logs, operator audit events, and GitHub webhook delivery retry.
+- Uses strict typed API helpers (`apps/web/lib/api.ts`) and treats server state as authoritative.
+- Polls deployment timelines on an interval while releases are active or transitioning.
+- Confirms destructive or release-altering operations (`archive`, `remove variable`, `cancel`, `rollback`, `stop`) and provides accessible loading, empty, success, and failure states verified by automated WCAG 2.1 AA Playwright tests.
 
 ### API
 
@@ -71,17 +70,17 @@ The web application may initially be served separately during development. The A
 - Verifies and deduplicates GitHub webhook deliveries.
 - Never performs a container build within a request handler.
 
-The deployment-start HTTP boundary is not implemented in Phase 6. The persist-before-publish flow and source-persistence bridge are exercised through the application/database/queue/source boundaries and their integration tests.
+The Fastify API exposes identity/session/CSRF-checked organization endpoints, project and write-only secret routes, manual deployment creation and retry endpoints, transition controls (`promote`, `cancel`, `rollback`, `stop`), health/build-log/runtime-log/event/audit reads, signed `POST /v1/webhooks/github` delivery verification with replay deduplication and operator retry, `/health`, `/ready`, and `/metrics`.
 
 ### Deployment worker
 
 - Claims typed deployment jobs from BullMQ.
 - Runs idempotent orchestration steps with bounded retries and timeouts.
-- Uses infrastructure ports for repository resolution/checkout and future build, runtime, routing, health, and log work.
+- Uses infrastructure ports for public GitHub resolution/checkout, constrained BuildKit builds, hardened Docker container runtimes, direct health checks, and Traefik dynamic route management.
 - Persists transitions and failure categories transactionally.
 - Emits heartbeat and recovery information and shuts down gracefully.
 
-Phase 6 implements two durable steps. The claim transaction advances an eligible `queued` deployment to `cloning`, completes that work item, and creates source work. The source processor reloads immutable input, verifies and checks out the exact public GitHub commit, then a second lease-fenced transaction stores portable source metadata, advances `cloning` to `building`, and completes source work. Build execution does not begin yet.
+The worker advances durable PostgreSQL stages cleanly across restarts: `deployment.claim` (`queued` -> `cloning`), `deployment.prepare_source` (`cloning` -> `building`), `deployment.build` (`building` -> `deploying`), and `deployment.start_runtime` (`deploying` -> `health_checking` -> `active` / `deployment_failed`), plus separate leased rollback execution (`rolling_back` -> target `active` / `rolled_back` or `rollback_failed`) and periodic reconciliation that recovers expired leases, dispatches missed follow-ups, converges Traefik routes, and cleans orphaned containers/images/staging directories.
 
 ### PostgreSQL
 
@@ -91,7 +90,7 @@ Phase 6 implements two durable steps. The claim transaction advances an eligible
 
 ### Redis and BullMQ
 
-- Delivers identifier-only claim and source-preparation wake-up jobs; PostgreSQL owns retry scheduling, while cancellation signals and fan-out notifications remain later work.
+- Delivers identifier-only deployment wake-up jobs; PostgreSQL owns retries, backoff timestamps, cancellation/rollback intents, and reconciliation recovery if Redis is temporarily unavailable.
 - Uses stable job and idempotency keys derived from a persisted work-item ID.
 - Provides at-least-once delivery; consumers validate the contract, reload PostgreSQL, and tolerate duplicates.
 - Does not own attempts, leases, completion, or dead-letter truth; deleting Redis data cannot erase those PostgreSQL records.
@@ -130,11 +129,11 @@ The API and worker share domain and application packages, not framework globals.
 | Audit         | actor/action/resource records                      | application logs                |
 | Observability | correlation and telemetry contracts                | domain state authority          |
 
-Dependencies point inward: infrastructure adapters depend on application ports, and application services depend on the domain model. Project and Phase 6 job/source adapters apply ownership, lifecycle, lease, fencing, and integrity rules in PostgreSQL and controlled source workspaces rather than relying on Redis or response filtering.
+Dependencies point inward: infrastructure adapters depend on application ports, and application services depend on the domain model. Database, queue, source, build, runtime, and routing adapters enforce ownership, lifecycle transitions, canonical PostgreSQL row locks, leases, and integrity checks directly rather than relying on Redis or client-side filtering.
 
 ## Infrastructure ports
 
-Implemented and planned contracts remain small and capability-oriented:
+Implemented application ports remain small and capability-oriented:
 
 ```ts
 interface RepositoryProvider {
@@ -224,16 +223,13 @@ Database constraints enforce unique memberships, unique active project names, ty
 3. The adapter replaces ciphertext and envelope metadata transactionally and records a value-free audit event.
 4. API reads expose only variable IDs, names, and timestamps to owner/admin users. Plaintext, ciphertext, nonce, tag, algorithm, and key version never cross the response boundary.
 
-### Start deployment (HTTP entry point planned)
+### Start deployment
 
-1. The API authorizes the actor and validates project configuration.
-2. In PostgreSQL, it creates an immutable deployment request and an initial `queued` event.
-3. The internal Phase 6 boundary creates a durable claim work item for an already-persisted `queued` deployment.
-4. After commit, it enqueues an identifier-only wake-up using the durable work-item ID as the stable key.
-5. A reconciliation path creates missing work items and republishes persisted due work if enqueueing fails.
-6. The worker leases the work item, reloads the deployment, advances it to `cloning`, and creates the source-preparation work item in the same transaction.
-
-Phase 6 begins only after step 2: tests seed an already-persisted `queued` deployment, and the internal worker boundary implements steps 3–6. `createDeploymentSourcePersistence` supplies the versioned immutable source shape for a future creation use case, but there is no HTTP route or web flow that creates a deployment request.
+1. The API authorizes the actor (`deployment:create` or verified GitHub `push` webhook delivery) and validates project configuration and exact commit revision.
+2. In PostgreSQL, it creates an immutable deployment request (with its immutable `sourceSnapshot`), an initial `queued` event, and a `deployment.claim` work item in one transaction.
+3. After commit, it enqueues an identifier-only wake-up using the durable work-item ID and propagates `traceparent`/`tracestate` metadata across the BullMQ payload.
+4. A periodic worker reconciliation path creates any missing claim/follow-up work items and republishes persisted due work if Redis wake-up failed.
+5. The worker leases the work item with a `leaseToken`, reloads immutable deployment input, advances `queued` -> `cloning`, and creates the next `deployment.prepare_source` work item atomically.
 
 ### Prepare repository source
 
@@ -270,18 +266,21 @@ apps/
   web/          Next.js user interface
   worker/       BullMQ consumers and orchestration
 packages/
-  contracts/    API, event, and job schemas
-  config/       validated shared configuration
-  domain/       framework-independent deployment rules
-  application/  use cases and persistence ports
-  database/     Drizzle schema, migrations, and PostgreSQL adapters
-  observability/ telemetry setup and conventions
-  queue/        BullMQ wake-up adapter and retry-backoff policy
-  source/       public GitHub resolver and hardened exact-SHA checkout adapter
-docs/           lifecycle, operations, decisions, and evidence
+  application/   use cases and persistence ports
+  build/         constrained BuildKit image builder and context snapshot adapter
+  config/        validated shared configuration
+  contracts/     API, event, and job schemas
+  database/      Drizzle schema, migrations, and PostgreSQL adapters
+  domain/        framework-independent deployment rules
+  observability/ OpenTelemetry OTLP exporter, structured logs, and Prometheus metrics
+  queue/         BullMQ wake-up adapter and retry-backoff policy
+  routing/       Traefik dynamic file-provider manager
+  runtime/       hardened Docker container runtime and loopback health checker
+  source/        public GitHub resolver and hardened exact-SHA checkout adapter
+docs/            lifecycle, operations, decisions, benchmarks, and acceptance evidence
 ```
 
-Phases 1 through 6 implement the listed application entry points and shared packages. Database adapters persist deployment transitions/promotions, identity/session data, organization-scoped projects, AES-256-GCM environment-variable envelopes, durable deployment work, immutable source preparations, leases/dead letters, worker heartbeats, and audit records. The BullMQ adapter sends strict identifier-only wake-ups, and the worker re-reads PostgreSQL before claim and source-preparation effects. The source adapter verifies and prepares an exact public GitHub revision; the Fastify boundary still exposes only identity and project routes, and the Next.js workspace exposes role-aware project and secret controls. Later phases add deployment-start HTTP/UI, BuildKit/runtime adapters, cancellation, and healthy/failing example applications.
+The implemented platform spans identity and organization RBAC, project/secret management, immutable deployments, constrained BuildKit image building, hardened Docker runtime execution and preview routing, idempotent controls and rollback, signed GitHub webhooks with replay deduplication and retry, OpenTelemetry/Prometheus/Grafana observability, Playwright WCAG 2.1 AA E2E coverage, and crash/outage reconciliation.
 
 ## Architecture decisions
 
@@ -295,4 +294,8 @@ Accepted decisions are recorded in [docs/adr](docs/adr):
 
 ## Known limitations
 
-Phases 1 through 6 implement process boundaries, shared foundations, deployment-domain/persistence rules, local-password authentication, organization authorization, project configuration/secret API and UI paths, PostgreSQL-authoritative background work, and hardened public GitHub source preparation. There is no deployment-start HTTP/UI path, private-repository authentication, Git LFS/submodule support, or external GitHub acceptance smoke; the source worker operates only on an already-persisted immutable deployment and retains its checkout for Phase 7. Project settings or secrets are intentionally absent from Redis and not injected into runtimes. Build, runtime, routing, activation/control, webhooks, full telemetry, broad orphan recovery, automated key re-encryption, and password recovery/second factors remain later phases. Process-health endpoints are not queue readiness. The source filesystem monitor is polling-based rather than a kernel quota, and a single trusted local host remains a large trust/failure boundary; nothing in this architecture makes LaunchRail production-ready or safe for hostile public multi-tenancy.
+- **Single-host local scope**: LaunchRail runs on one trusted host with local Docker Engine, BuildKit, PostgreSQL, Redis, and Traefik; it is not production-ready, high-availability, or safe for hostile multi-tenant workloads.
+- **Public GitHub unauthenticated resolution**: `GitHubRepositoryProvider` uses unauthenticated GitHub REST API requests (subject to GitHub's 60 requests/hour IP rate limit) and does not support private repositories, Git LFS, or submodules.
+- **Polling UI & bounded log retention**: The web UI polls API endpoints instead of consuming Server-Sent Events (`SSE`), and runtime logs read the latest bounded tail on demand from an existing container.
+- **Operational exclusions**: Automated key rotation/re-encryption, password recovery, second-factor authentication, wildcard custom TLS termination, and horizontal multi-worker container scheduling are intentionally out of scope for v1.
+- **Local monitoring**: Source checkout byte/file limits are checked during non-following scans and process-health endpoints measure process responsiveness rather than external dependency saturation.

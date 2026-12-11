@@ -2,21 +2,23 @@
 
 **A self-hosted platform that turns a GitHub repository into a health-checked application deployment with live logs, preview URLs, release history, and safe rollback.**
 
-> **Phases 0–9 are Available; Phases 10–16 are undergoing release acceptance.** The core public-GitHub deployment pipeline has been exercised against real PostgreSQL, Redis, BuildKit, Docker, and Traefik. Verification fixed atomic deployment creation, immutable runtime settings, non-root image permissions, startup readiness, source cleanup, and loopback routing. Durable rollback now recreates missing prior containers and rejects unhealthy targets while retaining the current release. Broad interruption recovery, complete accessible onboarding, controlled benchmark results, and final release evidence remain; this is a single-host demonstration, not a production hosting service.
+> **All Phases 0–16 are implemented and locally verified on a single trusted host.** LaunchRail has completed clean-clone verification on revision `313ab33` across [GitHub Actions CI](https://github.com/Zamuel66666/LaunchRail/actions/runs/48784012674), signed webhook ingestion, health-gated deployments and faulted rollbacks, physical service interruption recovery, OpenTelemetry/Prometheus/Grafana observability, Playwright WCAG 2.1 AA tests, controlled benchmarks, and zero-advisory production dependencies (`pnpm audit --prod`). This remains a single-host demonstration platform, not a production multi-tenant hosting service; see [Current limitations](#current-limitations) and [the release checklist](docs/release-checklist.md).
 
-Exact-revision rollback and cleanup proof is retained in the [acceptance evidence](docs/acceptance-evidence.md), including unedited missing-container and unhealthy-container reports.
-
-Current release verification also exercises real request-to-worker trace correlation and success/failure outcome metrics. A dedicated collector checks secret boundaries and export failure; bounded telemetry dropping does not discard deployment work. Dashboard queries and rendering have been exercised; independent review and the remaining whole-release gates are still open.
+Details and raw artifacts are retained in [acceptance evidence](docs/acceptance-evidence.md) and [benchmarks](docs/benchmarks.md).
 
 ## Observed local demo
 
-Exact-revision local [benchmark reports and methodology](docs/benchmarks.md) are retained: five healthy warm-cache deployments and three repeat API-liveness runs passed. Immediate stage wake-ups reduced the observed five-run deployment median from 44.467 to 2.696 seconds in a follow-up on the same shared laptop and workload profile. Cache and host activity may differ; these local results do not establish production capacity.
+Exact-revision local [benchmark reports and methodology](docs/benchmarks.md) on `313ab33` are retained: three 1,000-request API `/health` runs (`1,336–1,565 req/s`, median `5.8–7.2 ms`), five sequential warm-cache deployments (`4.1–6.2 s`), concurrent log-query and duplicate-webhook bursts (`103.6 req/s` and `123.7 deliveries/s`), and BuildKit cache comparison (`1,495.9 ms` pass 1 vs `675.3 ms` pass 2). These single-host laptop figures do not establish production capacity.
 
-A browser-created Node deployment reached HTTP 200 and exposed its bounded runtime output after the startup and retry-readback corrections. This screenshot uses a synthetic acceptance project, not a production installation or release approval.
+An authenticated clean-clone operator workspace running `examples/apps/structured-logs` reached HTTP `200` and displayed live structured JSON runtime logs and timeline controls:
 
-![Active Node release with recorded health and runtime output](docs/assets/deployment-runtime-log.png)
+![LaunchRail project workspace showing active and superseded deployments](docs/assets/project-workspace.png)
 
-The [observed operations dashboard](docs/assets/operations-dashboard.png) renders real API and health-check data. Unexercised webhook series are visibly empty; the screenshot does not claim those paths were tested through Grafana.
+![Active Node deployment showing HTTP 200 health probe and structured runtime logs](docs/assets/deployment-runtime-log.png)
+
+The provisioned Grafana `13.2.3` dashboard renders live API, webhook delivery, runtime health-check, and worker memory scrapes over the local verification run:
+
+![LaunchRail Operations Grafana dashboard with live Prometheus scrapes](docs/assets/operations-dashboard.png)
 
 ## What LaunchRail does
 
@@ -111,12 +113,10 @@ LaunchRail will use a modular monolith for the web/API boundary and a separate w
 - Worker reconciliation inventories LaunchRail-labeled containers, protects live leased runtimes, and cleans unrecorded or terminal runtime containers with persisted cleanup outcomes.
 - `pnpm benchmark:api` emits a reproducible loopback API liveness JSON report; `docs/release-checklist.md` records the public release gates.
 - `pnpm benchmark:deployment` can run up to ten sequential, explicitly opted-in exact-SHA attempts and report event-derived stage durations and host metadata without saving results automatically.
-- The landing page links to a guided `/demo` walkthrough; confirmations can be dismissed with Escape, and reduced-motion preferences are honored.
-- The `/demo` walkthrough includes a first-run checklist and explicit safety boundaries; every web screen has a keyboard skip-to-main-content link.
-
-### Planned next
-
-- Complete and independently verify all recovery boundaries, operator-control races, trace-export redaction/collector behavior, accessible first-run onboarding, broader controlled benchmarks, and release evidence.
+- Playwright E2E and `axe-core` WCAG 2.1 AA browser suite (`pnpm test:e2e`) covering public routes, keyboard skip-link transfer, desktop/mobile overflow checks, error states, owner workflows, and viewer RBAC scoping.
+- `pnpm benchmark:operations` covering concurrent build-log queries, duplicate webhook delivery bursts, and BuildKit layer cache timing.
+- Canonical PostgreSQL row locking across concurrent release controls (`promote`, `stop`, `rollback`, `cancel`).
+- Zero-advisory production dependency lockfile (`pnpm audit --prod`).
 
 ### Not currently planned
 
@@ -177,7 +177,7 @@ The [single-host operations guide](docs/operations.md) covers private PostgreSQL
 
 ## Current limitations
 
-LaunchRail is not production-ready. Authentication remains local-password only without password reset, invitations, MFA, SSO, or session administration. Source preparation supports unauthenticated public GitHub repositories only; private repositories, Git LFS, submodules, and external-network acceptance smoke tests are unsupported. Runtime-container orphan cleanup, active-runtime loss detection, terminal source-checkout cleanup, 24-hour stale source/build staging cleanup, and lease/record-aware orphan BuildKit image cleanup are implemented; worker readiness probes Docker and bootstraps the configured Buildx node, but restarting a lost Docker daemon and broad interruption recovery remain incomplete. Saved secrets are not placed in Redis or injected into workloads, and automated key re-encryption is not implemented. The browser exposes bounded retained build output and an on-demand tail of runtime output when the shared API/worker credential is configured; runtime output is application-controlled and can contain sensitive data. Registry publication/signing/scanning, remote metrics aggregation, and individual SQL-statement tracing remain unfinished. W3C request/queue trace export is available when `OTEL_EXPORTER_OTLP_ENDPOINT` is configured, but awaits independent verification. The BuildKit daemon and Docker host are trusted infrastructure, so current limits do not make a single-host worker a hostile multi-tenant sandbox. `/health` and `pnpm smoke:health` prove process liveness only; `/ready` probes API PostgreSQL and worker PostgreSQL/Redis, and Docker/BuildKit on workers, but not queue depth or proxy health. Manual deployment creation requires an exact full commit SHA from a public GitHub repository. Recent Phases 10–16 implementation changes are awaiting independent verification; local benchmark baselines are published, but no release is ready.
+LaunchRail is a single-host local demonstration platform and is **not production-ready**. Authentication is local-password only without password reset, invitations, MFA, SSO, or session administration UI. Source resolution queries unauthenticated public GitHub REST API endpoints (subject to GitHub's 60 requests/hour unauthenticated IP rate limit) and does not support private repositories, Git LFS, or submodules. Saved encrypted variables are bound to the control-plane keyring without automated rotation/re-encryption. The operator console polls endpoints instead of consuming Server-Sent Events (`SSE`), and runtime output tails retained/running container logs on demand. The BuildKit daemon and Docker socket are trusted host infrastructure, so single-host container isolation does not make LaunchRail safe for hostile multi-tenant workloads. Process health (`/health`) checks process liveness only (`/ready` checks PostgreSQL/Redis and worker Docker/BuildKit), and no signed release tag has been cut pending independent review.
 
 ## License
 

@@ -6,6 +6,9 @@ All notable user-facing changes will be documented here. LaunchRail follows [Kee
 
 ### Verification fixes
 
+- Enforced canonical PostgreSQL row lock ordering (`projects` before `deployments` and `active_releases`) across release transitions, promotion, and rollback to eliminate `stop` vs `promote`/`rollback` deadlocks under concurrent operator requests.
+- Hid the unfocused keyboard skip link cleanly during scrolled document states and spaced adjacent `Roll back` and `Stop` deployment actions in the operator workspace.
+- Normalized GitHub owner/repository names in `benchmark:operations --mode=build-cache` and fixed Playwright mock store contracts (`identityStore.signIn`, `listAuditEvents`, `webhookTrigger.trigger`).
 - Fixed signed pushes with mixed-case GitHub owner/repository names failing to match canonical project URLs. Repository identity matching is case-insensitive; branch filters remain case-sensitive. Previously processed unmatched receipts are not retroactively deployed.
 
 - Prevented PostgreSQL idle-connection interruption from crashing API/worker processes through an unhandled pool error. Readiness remains unavailable while database queries fail; reconnection and diagnostics failure are handled safely without logging raw database errors.
@@ -55,6 +58,10 @@ All notable user-facing changes will be documented here. LaunchRail follows [Kee
 - Verified 304 unit, 14 HTTP integration, 73 PostgreSQL, 15 queue/restart, seven BuildKit, one constrained runtime, and one real Traefik routing acceptance tests, plus application builds and health smoke checks. Release recovery, browser, benchmark, and dependency gates remain open.
 
 ### Added
+
+- End-to-end Playwright browser and axe-core WCAG 2.1 AA test suite (`pnpm test:e2e`) covering public routes, keyboard skip-link focus transfer, responsive mobile/desktop overflow checks, unavailable-API/invalid-login feedback, owner project/secret/deployment/webhook workflows, and viewer RBAC boundaries, wired into the CI `browser-e2e` job.
+- Operational benchmark runner (`pnpm benchmark:operations`) measuring concurrent build-log queries, duplicate webhook delivery deduplication bursts, and BuildKit layer cache warmth.
+- `delayed-startup` and `structured-logs` example applications with Docker runtime integration test coverage.
 
 - Published unedited exact-revision local warm-cache deployment and repeated API-liveness benchmark reports, with service/resource versions, host load, cache methodology, correctness checks, and explicit shared-host/sample-size limitations. Five deployments and all three 1,000-request runs passed; no production-capacity claim is made.
 
@@ -190,18 +197,16 @@ All notable user-facing changes will be documented here. LaunchRail follows [Kee
 
 ### Changed
 
-- Upgraded Next.js, Fastify, and their runtime dependency graph; `pnpm audit --prod` now reports no known vulnerabilities for the current lockfile.
+- Upgraded Next.js (`16.5.1`), `eslint-config-next` (`16.5.1`), Zod (`4.6.7`), Fastify (`5.12.9`), `@fastify/rate-limit` (`11.3.0`), and transitive `fast-uri`/`ip-address` overrides; `pnpm audit --prod` reports zero known vulnerabilities on the current lockfile.
 
 ### Current limitations
 
-- Authentication is local-password only and does not yet include password recovery, invitations, MFA, SSO, or session administration.
-- Source preparation supports public GitHub repositories only; private-repository authentication, Git LFS, and submodules are intentionally unsupported.
-- Project configuration and encrypted variables are not yet injected into deployment jobs or application runtimes, and key re-encryption is manual/not yet automated.
-- No deployment-start HTTP endpoint or deployment UI exists yet; source preparation currently begins only for an internally persisted immutable deployment.
-- Preview routing, activation, browser log streaming, deployment controls, webhooks, registry publication/signing/scanning, and full telemetry are not implemented. Runtime log reads are worker-side only and not retained or exposed through the browser.
-- Application health endpoints and the health smoke test report process liveness rather than queue/database readiness; durable heartbeats are operational records, not an HTTP readiness claim.
-- Repository checkouts are retained on the trusted worker host for the next build phase; hard-crash staging/orphan cleanup and hostile multi-tenant isolation are not complete.
-- The Phase 4 migration intentionally rejects databases containing legacy environment-variable rows because those rows have no AES-GCM authentication tag; back up and re-enter those values before migration.
-- No release has been tagged.
+- Single-host local design only: LaunchRail runs against one local Docker/BuildKit/PostgreSQL/Redis/Traefik stack and is not production-ready, high-availability, or safe for hostile multi-tenant workloads.
+- Authentication is local-password only and does not include password recovery, invitations, MFA, SSO, or remote session revocation UI.
+- Source resolution uses unauthenticated public GitHub REST API requests (subject to GitHub's 60 requests/hour unauthenticated IP rate limit) and does not support private repositories, Git LFS, or submodules.
+- Encrypted project variables are bound to the workspace envelope without automated key re-encryption during rotation, and the Phase 4 migration rejects legacy unauthenticated environment-variable rows unless re-entered.
+- The operator web console polls timeline state on an interval rather than streaming SSE events, and runtime logs inspect the bounded tail of a retained or running container on demand.
+- Process health (`/health`) reports liveness rather than queue/dependency readiness (`/ready`), and source checkout limits use bounded filesystem scans rather than kernel disk quotas.
+- No release version tag has been cut yet.
 
 [Unreleased]: https://github.com/Zamuel66666/LaunchRail/commits/main

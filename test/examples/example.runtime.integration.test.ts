@@ -6,11 +6,14 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { expect, it } from "vitest";
-import { DockerDeploymentRuntimeManager } from "../../packages/runtime/src/index.js";
+import {
+  checkHttpHealth,
+  DockerDeploymentRuntimeManager,
+} from "../../packages/runtime/src/index.js";
 
 const execute = promisify(execFile);
 
-it.each(["healthy", "node", "python", "unhealthy"] as const)(
+it.each(["healthy", "node", "python", "delayed-startup", "structured-logs", "unhealthy"] as const)(
   "runs the %s example from the repository root under runtime restrictions",
   async (example) => {
     const imageReference = `launchrail-example-acceptance:${example}-${randomUUID()}`;
@@ -69,6 +72,16 @@ it.each(["healthy", "node", "python", "unhealthy"] as const)(
       containerId = runtime.containerId;
       const readinessStarted = performance.now();
       const readinessBudgetMs = 30000;
+      if (example === "delayed-startup") {
+        const healthResult = await checkHttpHealth({
+          host: "127.0.0.1",
+          port: runtime.hostPort,
+          path: "/",
+          timeoutMs: 15000,
+        });
+        expect(healthResult.statusCode).toBe(200);
+        expect(healthResult.durationMs).toBeGreaterThanOrEqual(1500);
+      }
       let response: Response | undefined;
       while (performance.now() - readinessStarted < readinessBudgetMs) {
         try {
@@ -124,8 +137,33 @@ it.each(["healthy", "node", "python", "unhealthy"] as const)(
         })}\n`,
       );
       const body = await response?.text();
-      if (example === "node" || example === "python")
+      if (example === "node" || example === "python" || example === "structured-logs")
         expect(JSON.parse(body ?? "")).toMatchObject({ healthy: true });
+      if (example === "delayed-startup") {
+        expect(JSON.parse(body ?? "")).toMatchObject({
+          healthy: true,
+          startupDelayMs: 2000,
+        });
+      }
+      if (example === "structured-logs") {
+        const rawLogs = await manager.readLogs({
+          containerId: runtime.containerId,
+          identity,
+          tail: 20,
+          signal: new AbortController().signal,
+        });
+        const parsedEvents = rawLogs
+          .trim()
+          .split("\n")
+          .filter((line) => line.length > 0)
+          .map((line) => {
+            const firstBrace = line.indexOf("{");
+            expect(firstBrace).toBeGreaterThanOrEqual(0);
+            return JSON.parse(line.slice(firstBrace)) as { event?: string; level?: string };
+          });
+        expect(parsedEvents.some((entry) => entry.event === "server_listening")).toBe(true);
+        expect(parsedEvents.some((entry) => entry.event === "http_request")).toBe(true);
+      }
       if (example === "healthy") expect(body).toContain("LaunchRail deployment is healthy");
     } finally {
       if (containerId !== undefined)
